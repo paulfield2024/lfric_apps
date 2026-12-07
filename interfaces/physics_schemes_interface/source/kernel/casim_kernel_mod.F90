@@ -36,7 +36,7 @@ private
 
 type, public, extends(kernel_type) :: casim_kernel_type
   private
-  type(arg_type) :: meta_args(74) = (/                                      &
+  type(arg_type) :: meta_args(76) = (/                                      &
        arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! mv_wth
        arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! ml_wth
        arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! mi_wth
@@ -110,7 +110,9 @@ type, public, extends(kernel_type) :: casim_kernel_type
        arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! n_acc_ins
        arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! acc_ins_du
        arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! n_cor_ins
-       arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA)                        & ! cor_ins_du
+       arg_type(GH_FIELD, GH_REAL, GH_READ,  WTHETA),                       & ! cor_ins_du
+       arg_type(GH_FIELD, GH_REAL, GH_WRITE, ANY_DISCONTINUOUS_SPACE_1),    & ! ls_qw_sink
+       arg_type(GH_FIELD, GH_REAL, GH_WRITE, ANY_DISCONTINUOUS_SPACE_1)     & ! ls_qw_srce
        /)
    integer :: operates_on = CELL_COLUMN
 contains
@@ -258,6 +260,7 @@ subroutine casim_code( nlayers,                     &
                        ait_ins_om,                  &
                        n_acc_ins, acc_ins_du,       &
                        n_cor_ins, cor_ins_du,       &
+                       ls_qw_sink, ls_qw_srce,      &
                        ndf_wth, undf_wth, map_wth,  &
                        ndf_w3,  undf_w3,  map_w3,   &
                        ndf_2d,  undf_2d,  map_2d    )
@@ -269,7 +272,7 @@ subroutine casim_code( nlayers,                     &
     ! UM modules
     !---------------------------------------
 
-    use timestep_mod,               only: timestep
+    use timestep_mod,               only: timestep, recip_timestep
 
     use atm_fields_bounds_mod,      only: pdims
 
@@ -338,7 +341,6 @@ subroutine casim_code( nlayers,                     &
     real(kind=r_def), intent(in),  dimension(undf_w3)  :: v_in_w3
     real(kind=r_def), intent(in),  dimension(undf_w3)  :: height_w3
     real(kind=r_def), intent(in),  dimension(undf_wth) :: dry_rho_in_wth
-
     real(kind=r_def), intent(in),  dimension(undf_wth) :: n_ait_sol
     real(kind=r_def), intent(in),  dimension(undf_wth) :: ait_sol_su
     real(kind=r_def), intent(in),  dimension(undf_wth) :: ait_sol_bc
@@ -396,11 +398,16 @@ subroutine casim_code( nlayers,                     &
     real(kind=r_def), pointer, intent(inout) :: superc_rain(:)
     real(kind=r_def), pointer, intent(inout) :: ls_graup_3d(:)
 
+    real(kind=r_def), intent(out) :: ls_qw_sink(:)
+    real(kind=r_def), intent(out) :: ls_qw_srce(:)
+
     integer(kind=i_def), intent(in), dimension(ndf_wth) :: map_wth
     integer(kind=i_def), intent(in), dimension(ndf_w3)  :: map_w3
     integer(kind=i_def), intent(in), dimension(ndf_2d)  :: map_2d
 
     ! Local variables for the kernel
+    real(r_def) :: dqw
+
     real(wp), dimension(nlayers,1,1) ::                                        &
          qv_casim, qc_casim, qr_casim, nc_casim, nr_casim,                     &
          m3r_casim, qi_casim, qs_casim, qg_casim, ni_casim,                    &
@@ -538,7 +545,6 @@ subroutine casim_code( nlayers,                     &
     !-------------------------------------------------------------------------
 
     l_pc2_response = ( i_cld_vn == i_cld_pc2 )
-
     ! Configure optional diagnostics
     casdiags % l_graupfall_3d = ls_graup_3d_flag .or. l_mcr_precfrac
 
@@ -839,7 +845,8 @@ subroutine casim_code( nlayers,                     &
                             dact_insol_liq_casim, daccum_dust_mass,           &
                             daccum_dust_number,   dact_sol_number_casim,      &
                             dact_insol_number_casim,                          &
-                            ils, ile,  jls, jle )
+                            ils, ile,  jls, jle,                              &
+                            fsd_l=fsd_l, fsd_r=fsd_r )
 
     ! Update murk for scavenging washout
     if (murk_prognostic) then
@@ -1312,7 +1319,6 @@ subroutine casim_code( nlayers,                     &
             dbcf_wth(map_wth(1) + k) = dbcf_wth(map_wth(1) + k) + deltacf
 
           end if
-
         end do ! k
       end if  ! l_use_wf2000_inc
 
@@ -1438,6 +1444,19 @@ subroutine casim_code( nlayers,                     &
         rim_agg(map_wth(1) + k) = casdiags%psacw(1,1,k)
       end do
     end if
+
+    ! Vertical integrals of qw sink (precip formation) and source
+    ! (precip evaporation)
+    ls_qw_sink(map_2d(1)) = 0.0_r_def
+    ls_qw_srce(map_2d(1)) = 0.0_r_def
+    do k = 1, nlayers
+      dqw = ( dmv_wth(map_wth(1)+k) + dml_wth(map_wth(1)+k) )                  &
+            * rhodz_dry(1,1,k)
+      ls_qw_sink(map_2d(1)) = ls_qw_sink(map_2d(1)) + max(-dqw, 0.0_r_def)
+      ls_qw_srce(map_2d(1)) = ls_qw_srce(map_2d(1)) + max( dqw, 0.0_r_def)
+    end do
+    ls_qw_sink(map_2d(1)) = ls_qw_sink(map_2d(1)) * recip_timestep
+    ls_qw_srce(map_2d(1)) = ls_qw_srce(map_2d(1)) * recip_timestep
 
     ! CASIM deallocate diagnostics
     call deallocate_diagnostic_space()

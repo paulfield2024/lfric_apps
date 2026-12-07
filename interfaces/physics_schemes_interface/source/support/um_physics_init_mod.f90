@@ -557,7 +557,10 @@ contains
                               l_casim_warm_only,                         &
                              l_ukca_aerosol, no_aerosol_modes,              &
                              soluble_insoluble_modes
+                              l_ukca_aerosol, no_aerosol_modes,              &
+                              soluble_insoluble_modes
     use thresholds, only: nr_small, nr_tidy  ! CASIM rain-number thresholds
+    use variable_precision, only: wp
     use casim_stph, only: l_rp2_casim
     use casim_set_dependent_switches_mod, only:                                &
           casim_set_dependent_switches,                                        &

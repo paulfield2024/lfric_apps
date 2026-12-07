@@ -698,12 +698,11 @@ if ( l_updraft ) then
       end if
     end do
     ! If any points have updraft initiating mass-sources,
-    ! apply final safety-checks and perturbations
+    ! normalise the mass-weighted means
     if ( nc > 0 ) then
       l_down = .false.
-      call finalise_init_parcel( n_points, n_points_super, n_fields_tot,       &
-                                 nc, index_ic, l_tracer,                       &
-                                 fields_k,                                     &
+      call finalise_init_parcel( n_points, nc, index_ic,                       &
+                                 fields_k(:,i_q_vap),                          &
                                  updraft_par_gen(i_type) % mean_super,         &
                                  updraft_par_gen(i_type) % core_super )
     end if
@@ -721,12 +720,11 @@ if ( l_dndraft ) then
       end if
     end do
     ! If any points have downdraft initiating mass-sources,
-    ! apply final safety-checks and perturbations
+    ! normalise the mass-weighted means
     if ( nc > 0 ) then
       l_down = .true.
-      call finalise_init_parcel( n_points, n_points_super, n_fields_tot,       &
-                                 nc, index_ic, l_tracer,                       &
-                                 fields_k,                                     &
+      call finalise_init_parcel( n_points, nc, index_ic,                       &
+                                 fields_k(:,i_q_vap),                          &
                                  dndraft_par_gen(i_type) % mean_super,         &
                                  dndraft_par_gen(i_type) % core_super )
     end if

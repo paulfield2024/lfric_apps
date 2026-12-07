@@ -16,6 +16,7 @@ contains
 ! Subroutine to set parcel initial fields that are assumed equal in
 ! all the sub-grid regions:
 ! - winds
+! - tracers
 ! - parcel radius
 subroutine set_par_fields( n_points, n_points_super, n_fields_tot,             &
                            cmpr_init, k, l_tracer, l_down, i_type,             &
@@ -26,7 +27,7 @@ subroutine set_par_fields( n_points, n_points_super, n_fields_tot,             &
 
 use comorph_constants_mod, only: real_cvprec, zero, one,                       &
                                  par_gen_core_fac,                             &
-                                 name_length, l_par_core,                      &
+                                 n_tracers, name_length, l_par_core,           &
                                  i_check_bad_values_cmpr, i_check_bad_none,    &
                                  par_gen_rhpert
 use fields_type_mod, only: i_wind_u, i_wind_w, i_tracers,                      &
@@ -56,6 +57,9 @@ integer, intent(in) :: n_fields_tot
 ! Indices of points being processed, for making error messages more informative
 type(cmpr_type), intent(in) :: cmpr_init
 integer, intent(in) :: k
+
+! Flag for whether tracers are in use
+logical, intent(in) :: l_tracer
 
 ! Flag for updraft vs downdraft
 logical, intent(in) :: l_down
@@ -169,6 +173,24 @@ if ( l_par_core ) then
     end do
   end do
 
+end if
+
+! For now, copy grid-mean tracer values into the parcel
+! (planning to add a turbulence-based perturbation to the
+!  tracer fields if l_turb_par_gen, but not yet implemented).
+if ( l_tracer .and. n_tracers > 0 ) then
+  do i_field = i_tracers(1), i_tracers(n_tracers)
+    do ic = 1, n_points
+      par_gen_mean(ic,i_field) = fields_k(ic,i_field)
+    end do
+  end do
+  if ( l_par_core ) then
+    do i_field = i_tracers(1), i_tracers(n_tracers)
+      do ic = 1, n_points
+        par_gen_core(ic,i_field) = fields_k(ic,i_field)
+      end do
+    end do
+  end if
 end if
 
 

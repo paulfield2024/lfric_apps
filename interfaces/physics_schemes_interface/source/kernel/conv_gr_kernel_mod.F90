@@ -836,7 +836,7 @@ contains
     !---------------------------------------
     ! UM modules containing switches or global constants
     !---------------------------------------
-    use bl_option_mod, only: max_tke
+    ! use bl_option_mod, only: max_tke
     use cloud_inputs_mod, only: i_cld_vn
     use cv_run_mod, only: n_conv_calls, iconv_deep, iconv_shallow, l_mom, &
                           qmin_conv, l_safe_conv,                         &
@@ -849,7 +849,7 @@ contains
     use jules_surface_mod, only: srf_ex_cnv_gust, IP_SrfExWithCnv
     use nlsizes_namelist_mod, only: bl_levels, n_cca_lev
     use pc2_constants_mod, only: i_cld_pc2
-    use planet_constants_mod, only: p_zero, kappa, planet_radius, g
+    use planet_constants_mod, only: p_zero, kappa, planet_radius
     use scm_convss_dg_mod, only: scm_convss_dg_type
     use timestep_mod, only: timestep
 
@@ -2798,17 +2798,19 @@ contains
         end do
       end if
 
-      ! provide some estimate of TKE in convective plumes, based on
-      ! the mass flux and convective cloud area
-      do k = 1, bl_levels
-        do i = 1, ncells
-          tke_bl(map_wth(1,i)+k) = MIN(max_tke,MAX(tke_bl(map_wth(1,i)+k),         &
-                 ( massflux_up(map_wth(1,i)+k) / ( g*rho_wet_tq(i,1,k)*            &
-                   MIN(0.5_r_um,MAX(0.05_r_um,cca_2d(map_2d(1,i)))) ) )**2))
-                   ! 0.5 and 0.05 are used here as plausible max and min
-                   ! values of CCA to prevent numerical problems
-        end do
-      end do
+      ! Convective plume TKE estimate disabled so that only the
+      ! boundary layer scheme contributes to tke_bl.
+      ! ! provide some estimate of TKE in convective plumes, based on
+      ! ! the mass flux and convective cloud area
+      ! do k = 1, bl_levels
+      !   do i = 1, ncells
+      !     tke_bl(map_wth(1,i)+k) = MIN(max_tke,MAX(tke_bl(map_wth(1,i)+k),       &
+      !            ( massflux_up(map_wth(1,i)+k) / ( g*rho_wet_tq(i,1,k)*          &
+      !              MIN(0.5_r_um,MAX(0.05_r_um,cca_2d(map_2d(1,i)))) ) )**2))
+      !              ! 0.5 and 0.05 are used here as plausible max and min
+      !              ! values of CCA to prevent numerical problems
+      !   end do
+      ! end do
 
     end if ! outer_iterations
 

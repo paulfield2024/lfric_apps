@@ -196,7 +196,7 @@ subroutine casim_arg_act_code( nlayers,                            &
 
     ! Local variables for the kernel
     ! Bounds on the activating vertical velocity, as used by the UM
-    real(r_um), parameter :: min_velocity = 0.01_r_um ! ms-1
+    real(r_um), parameter :: min_velocity = 1.0e-4_r_um ! ms-1
     real(r_um), parameter :: max_velocity = 4.00_r_um ! ms-1
     real(r_um), parameter :: eps = epsilon(1.0_r_um)
 

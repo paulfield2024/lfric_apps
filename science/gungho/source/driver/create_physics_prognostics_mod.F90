@@ -671,6 +671,8 @@ contains
         is_int=.true.))
     call processor%apply(make_spec('level_ent_dsc', main%turbulence, W3, twod=.true., &
         is_int=.true.))
+    call processor%apply(make_spec('ntdsc', main%turbulence, W3, twod=.true., &
+        is_int=.true.))
 
     ! Space for the 7 BL types
     ! vector_space => function_space_collection%get_fs(twod_mesh, 0, 0, W3,

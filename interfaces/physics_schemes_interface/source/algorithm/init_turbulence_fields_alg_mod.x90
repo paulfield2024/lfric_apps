@@ -46,6 +46,7 @@ contains
     type( field_type ), pointer :: zhsc           => null()
     type( integer_field_type ), pointer :: level_ent => null()
     type( integer_field_type ), pointer :: level_ent_dsc => null()
+    type( integer_field_type ), pointer :: ntdsc  => null()
     type( field_type ), pointer :: ent_we_lim     => null()
     type( field_type ), pointer :: ent_t_frac     => null()
     type( field_type ), pointer :: ent_zrzi       => null()
@@ -69,6 +70,7 @@ contains
     call turbulence_fields%get_field('zhsc', zhsc)
     call turbulence_fields%get_field('level_ent', level_ent)
     call turbulence_fields%get_field('level_ent_dsc', level_ent_dsc)
+    call turbulence_fields%get_field('ntdsc', ntdsc)
     call turbulence_fields%get_field('ent_we_lim', ent_we_lim)
     call turbulence_fields%get_field('ent_t_frac', ent_t_frac)
     call turbulence_fields%get_field('ent_zrzi', ent_zrzi)
@@ -94,6 +96,7 @@ contains
                  setval_c(zhsc,           0.0_r_def), &
                  int_setval_c(level_ent,     2_i_def), &
                  int_setval_c(level_ent_dsc, 2_i_def), &
+                 int_setval_c(ntdsc,         0_i_def), &
                  setval_c(ent_we_lim,     0.0_r_def), &
                  setval_c(ent_t_frac,     0.0_r_def), &
                  setval_c(ent_zrzi,       0.0_r_def), &

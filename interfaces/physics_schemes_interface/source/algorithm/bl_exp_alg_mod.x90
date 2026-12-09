@@ -157,6 +157,7 @@ contains
     type( field_type ), pointer :: rhokm_bl
     type( integer_field_type ), pointer :: level_ent
     type( integer_field_type ), pointer :: level_ent_dsc
+    type( integer_field_type ), pointer :: ntdsc
     type( field_type ), pointer :: ent_we_lim
     type( field_type ), pointer :: ent_t_frac
     type( field_type ), pointer :: ent_zrzi
@@ -272,6 +273,7 @@ contains
     call turbulence_fields%get_field('tau_w2', tau_w2)
     call turbulence_fields%get_field('level_ent', level_ent)
     call turbulence_fields%get_field('level_ent_dsc', level_ent_dsc)
+    call turbulence_fields%get_field('ntdsc', ntdsc)
     call turbulence_fields%get_field('ent_we_lim', ent_we_lim)
     call turbulence_fields%get_field('ent_t_frac', ent_t_frac)
     call turbulence_fields%get_field('ent_zrzi', ent_zrzi)
@@ -407,7 +409,8 @@ contains
                                     parcel_top, level_parcel_top, wstar,       &
                                     thv_flux, parcel_buoyancy, qsat_at_lcl,    &
                                     bl_weight_1dbl, bl_type_ind, level_ent,    &
-                                    level_ent_dsc, ent_we_lim, ent_t_frac,     &
+                                    level_ent_dsc, ntdsc, ent_we_lim,          &
+                                    ent_t_frac,                                &
                                     ent_zrzi, ent_we_lim_dsc, ent_t_frac_dsc,  &
                                     ent_zrzi_dsc, zht, oblen ),                &
                 ! Initialise w2 fields

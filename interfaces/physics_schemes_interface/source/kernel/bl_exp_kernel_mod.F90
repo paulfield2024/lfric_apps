@@ -40,7 +40,7 @@ module bl_exp_kernel_mod
   !>
   type, public, extends(kernel_type) :: bl_exp_kernel_type
     private
-    type(arg_type) :: meta_args(93) = (/                                       &
+    type(arg_type) :: meta_args(94) = (/                                       &
          arg_type(GH_FIELD, GH_REAL,  GH_READ,      WTHETA),                   &! theta_in_wth
          arg_type(GH_FIELD, GH_REAL,  GH_READ,      W3),                       &! rho_in_w3
          arg_type(GH_FIELD, GH_REAL,  GH_READ,      WTHETA),                   &! rho_in_wth
@@ -126,6 +126,7 @@ module bl_exp_kernel_mod
          arg_type(GH_FIELD, GH_INTEGER,  GH_WRITE,  ANY_DISCONTINUOUS_SPACE_4),&! bl_type_ind
          arg_type(GH_FIELD, GH_INTEGER,  GH_WRITE,  ANY_DISCONTINUOUS_SPACE_1),&! level_ent
          arg_type(GH_FIELD, GH_INTEGER,  GH_WRITE,  ANY_DISCONTINUOUS_SPACE_1),&! level_ent_dsc
+         arg_type(GH_FIELD, GH_INTEGER,  GH_WRITE,  ANY_DISCONTINUOUS_SPACE_1),&! ntdsc_2d
          arg_type(GH_FIELD, GH_REAL,  GH_WRITE,     ANY_DISCONTINUOUS_SPACE_5),&! ent_we_lim
          arg_type(GH_FIELD, GH_REAL,  GH_WRITE,     ANY_DISCONTINUOUS_SPACE_5),&! ent_t_frac
          arg_type(GH_FIELD, GH_REAL,  GH_WRITE,     ANY_DISCONTINUOUS_SPACE_5),&! ent_zrzi
@@ -234,6 +235,7 @@ contains
   !> @param[in,out] bl_type_ind            Diagnosed BL types
   !> @param[in,out] level_ent              Level of surface mixed layer inversion
   !> @param[in,out] level_ent_dsc          Level of decoupled stratocumulus inversion
+  !> @param[in,out] ntdsc_2d               Top level of decoupled stratocumulus layer
   !> @param[in,out] ent_we_lim             Rho * entrainment rate at surface ML inversion (kg m-2 s-1)
   !> @param[in,out] ent_t_frac             Fraction of time surface ML inversion is above level
   !> @param[in,out] ent_zrzi               Level height as fraction of DSC inversion height above DSC ML base
@@ -349,6 +351,7 @@ contains
                          bl_type_ind,                           &
                          level_ent,                             &
                          level_ent_dsc,                         &
+                         ntdsc_2d,                              &
                          ent_we_lim,                            &
                          ent_t_frac,                            &
                          ent_zrzi,                              &
@@ -492,6 +495,7 @@ contains
     real(kind=r_def), dimension(undf_surf), intent(inout)  :: surf_interp
     integer(kind=i_def), dimension(undf_2d), intent(inout) :: level_ent
     integer(kind=i_def), dimension(undf_2d), intent(inout) :: level_ent_dsc
+    integer(kind=i_def), dimension(undf_2d), intent(inout) :: ntdsc_2d
     real(kind=r_def), dimension(undf_ent),  intent(inout)  :: ent_we_lim
     real(kind=r_def), dimension(undf_ent),  intent(inout)  :: ent_t_frac
     real(kind=r_def), dimension(undf_ent),  intent(inout)  :: ent_zrzi
@@ -996,6 +1000,7 @@ contains
     do i = 1, seg_len
       level_ent(map_2d(1,i)) = int( kent(i,1), i_def )
       level_ent_dsc(map_2d(1,i)) = int( kent_dsc(i,1), i_def )
+      ntdsc_2d(map_2d(1,i)) = int( ntdsc(i,1), i_def )
     end do
     do k = 1, 3
       do i = 1, seg_len

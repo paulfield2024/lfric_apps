@@ -799,7 +799,7 @@ contains
     !---------------------------------------
     use timestepping_config_mod, only : outer_iterations
     use microphysics_config_mod, only : prog_tnuc, microphysics_casim
-    ! use bl_option_mod, only: max_tke
+    use bl_option_mod, only: max_tke
     use cloud_inputs_mod, only: l_pc2_homog_conv_pressure,                     &
                                 l_cloud_call_b4_conv,                          &
                                 l_ensure_max_in_cloud_pc2
@@ -2856,19 +2856,17 @@ contains
         end do
       end if
 
-      ! Convective plume TKE estimate disabled so that only the
-      ! boundary layer scheme contributes to tke_bl.
-      ! ! provide some estimate of TKE in convective plumes, based on
-      ! ! the mass flux and convective cloud area
-      ! do i = 1, row_length
-      !   do k = 1, bl_levels
-      !     tke_bl(map_wth(1,i)+k) = min(max_tke,max(tke_bl(map_wth(1,i)+k),   &
-      !          ( massflux_up(map_wth(1,i)+k) / ( g*rho_wet_tq(i,1,k)*        &
-      !            min(0.5_r_um,max(0.05_r_um,cca_2d(map_2d(1,i)))) ) )**2))
-      !            ! 0.5 and 0.05 are used here as plausible max and min
-      !            ! values of CCA to prevent numerical problems
-      !   end do
-      ! end do
+      ! provide some estimate of TKE in convective plumes, based on
+      ! the mass flux and convective cloud area
+      do i = 1, row_length
+        do k = 1, bl_levels
+          tke_bl(map_wth(1,i)+k) = min(max_tke,max(tke_bl(map_wth(1,i)+k),     &
+               ( massflux_up(map_wth(1,i)+k) / ( g*rho_wet_tq(i,1,k)*          &
+                 min(0.5_r_um,max(0.05_r_um,cca_2d(map_2d(1,i)))) ) )**2))
+                 ! 0.5 and 0.05 are used here as plausible max and min
+                 ! values of CCA to prevent numerical problems
+        end do
+      end do
 
     end if ! outer_iterations
 

@@ -12,8 +12,10 @@ module casim_arg_act_kernel_mod
 
 use argument_mod,      only: arg_type,          &
                              GH_FIELD, GH_REAL, &
+                             GH_INTEGER,        &
                              GH_READ,           &
                              GH_READWRITE,      &
+                             ANY_DISCONTINUOUS_SPACE_1, &
                              CELL_COLUMN
 use fs_continuity_mod, only: WTHETA
 use kernel_mod,        only: kernel_type
@@ -30,7 +32,7 @@ private
 
 type, public, extends(kernel_type) :: casim_arg_act_kernel_type
   private
-  type(arg_type) :: meta_args(31) = (/                                      &
+  type(arg_type) :: meta_args(33) = (/                                      &
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! m_cl
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! m_cl_pre_fast
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! rho_in_wth
@@ -40,6 +42,8 @@ type, public, extends(kernel_type) :: casim_arg_act_kernel_type
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! cf_liq_pre_fast
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! w_in_wth
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! tke_bl
+       arg_type(GH_FIELD, GH_INTEGER, GH_READ,   ANY_DISCONTINUOUS_SPACE_1),& ! ntdsc_2d
+       arg_type(GH_FIELD, GH_INTEGER, GH_READ,   ANY_DISCONTINUOUS_SPACE_1),& ! ntml_2d
        arg_type(GH_FIELD, GH_REAL, GH_READWRITE, WTHETA),                   & ! nl_mphys
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! n_ait_sol
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! ait_sol_su
@@ -90,6 +94,8 @@ contains
 !!                                  the fast physics
 !> @param[in]     w_in_wth         'Vertical' wind in theta space
 !> @param[in]     tke_bl           Boundary-layer turbulent kinetic energy
+!> @param[in]     ntdsc_2d         Top level of decoupled stratocumulus layer
+!> @param[in]     ntml_2d          Number of turbulently mixed levels
 !> @param[in,out] nl_mphys         CASIM cloud-droplet number concentration
 !> @param[in]     n_ait_sol        Soluble Aitken mode number mixing ratio
 !> @param[in]     ait_sol_su       Soluble Aitken mode H2SO4 mass mixing ratio
@@ -118,12 +124,19 @@ contains
 !!                                  potential temperature space
 !> @param[in]     map_wth          Dofmap for the cell at the base of the
 !!                                  column for potential temperature space
+!> @param[in]     ndf_2d           Number of degrees of freedom per cell for
+!!                                  2D fields
+!> @param[in]     undf_2d          Number unique of degrees of freedom for
+!!                                  2D fields
+!> @param[in]     map_2d           Dofmap for the cell at the base of the
+!!                                  column for 2D fields
 
 subroutine casim_arg_act_code( nlayers,                            &
                                m_cl, m_cl_pre_fast,                &
                                rho_in_wth, theta, exner_in_wth,    &
                                cf_liq, cf_liq_pre_fast,            &
-                               w_in_wth, tke_bl,                   &
+                               w_in_wth, tke_bl, ntdsc_2d,         &
+                               ntml_2d,                            &
                                nl_mphys,                           &
                                n_ait_sol, ait_sol_su,              &
                                ait_sol_bc, ait_sol_om,             &
@@ -137,7 +150,8 @@ subroutine casim_arg_act_code( nlayers,                            &
                                ait_ins_om,                         &
                                n_acc_ins, acc_ins_du,              &
                                n_cor_ins, cor_ins_du,              &
-                               ndf_wth, undf_wth, map_wth          )
+                               ndf_wth, undf_wth, map_wth,         &
+                               ndf_2d, undf_2d, map_2d             )
 
     use constants_mod,              only: r_def, i_def, r_um, i_um
 
@@ -157,6 +171,8 @@ subroutine casim_arg_act_code( nlayers,                            &
     integer(kind=i_def), intent(in) :: nlayers
     integer(kind=i_def), intent(in) :: ndf_wth
     integer(kind=i_def), intent(in) :: undf_wth
+    integer(kind=i_def), intent(in) :: ndf_2d
+    integer(kind=i_def), intent(in) :: undf_2d
 
     real(kind=r_def), intent(in),  dimension(undf_wth) :: m_cl
     real(kind=r_def), intent(in),  dimension(undf_wth) :: m_cl_pre_fast
@@ -167,6 +183,8 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(kind=r_def), intent(in),  dimension(undf_wth) :: cf_liq_pre_fast
     real(kind=r_def), intent(in),  dimension(undf_wth) :: w_in_wth
     real(kind=r_def), intent(in),  dimension(undf_wth) :: tke_bl
+    integer(kind=i_def), intent(in), dimension(undf_2d) :: ntdsc_2d
+    integer(kind=i_def), intent(in), dimension(undf_2d) :: ntml_2d
 
     real(kind=r_def), intent(inout), dimension(undf_wth) :: nl_mphys
 
@@ -193,12 +211,17 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(kind=r_def), intent(in),  dimension(undf_wth) :: cor_ins_du
 
     integer(kind=i_def), intent(in), dimension(ndf_wth) :: map_wth
+    integer(kind=i_def), intent(in), dimension(ndf_2d)  :: map_2d
 
     ! Local variables for the kernel
     ! Bounds on the activating vertical velocity, as used by the UM
     real(r_um), parameter :: min_velocity = 1.0e-4_r_um ! ms-1
     real(r_um), parameter :: max_velocity = 4.00_r_um ! ms-1
     real(r_um), parameter :: eps = epsilon(1.0_r_um)
+    ! Turbulent velocity scaling factor used above the boundary layer top
+    real(r_um), parameter :: wvarfac_above_bl = 0.2_r_um
+    real(r_um) :: wvarfac_k
+    integer(i_def) :: k_bl_top
 
     real(r_um), dimension(nlayers) ::                                          &
          cloud_mass_post_qtbal, cloud_mass_pre_ap2, rho_col, t_col, p_col,     &
@@ -227,6 +250,10 @@ subroutine casim_arg_act_code( nlayers,                            &
                                    n_cor_ins, cor_ins_du,                      &
                                    tracer_ukca )
 
+    ! Top of the turbulent layer: deeper of the surface-based mixed layer
+    ! and any decoupled stratocumulus layer
+    k_bl_top = max( ntml_2d(map_2d(1)), ntdsc_2d(map_2d(1)) )
+
     do k = 1, nlayers
 
       cloud_mass_post_qtbal(k) = m_cl(map_wth(1) + k)
@@ -241,9 +268,15 @@ subroutine casim_arg_act_code( nlayers,                            &
       cloudnumber_col(k)       = nl_mphys(map_wth(1) + k)
 
       ! Activating vertical velocity, following the UM
+      if ( k <= k_bl_top ) then
+        wvarfac_k = wvarfac
+      else
+        wvarfac_k = wvarfac_above_bl
+      end if
+
       if ( tke_bl(map_wth(1) + k) > eps ) then
         w_tke(k) = w_in_wth(map_wth(1) + k) +                                  &
-                   wvarfac * sqrt( tke_bl(map_wth(1) + k) )
+                   wvarfac_k * sqrt( tke_bl(map_wth(1) + k) )
       else
         w_tke(k) = w_in_wth(map_wth(1) + k)
       end if

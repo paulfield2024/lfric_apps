@@ -292,7 +292,7 @@ subroutine activate_column_ukca( cloud_mass_post_qtbal,                        &
                                  rho_col, t_col, p_col,                        &
                                  cf_liquid, cf_liquid_pre_ap2, w_tke,          &
                                  cloudnumber_col,                              &
-                                 tracer_ukca_col )
+                                 tracer_ukca_col, l_prf2 )
 
 !----------------------------------------------------------------------------
 ! Code Description:
@@ -318,6 +318,7 @@ use mphys_switches,        only: aero_index
 use thresholds,            only: ql_tidy, cfliq_small
 use condensation,          only: dnccn_all, dmac_all, dnccnd_all, dmad_all
 use activation,            only: activate
+use umprintmgr,            only: umprint, ummessage
 
 implicit none
 
@@ -342,7 +343,12 @@ real(kind=real_umphys), intent(in) :: tracer_ukca_col(0:tdims%k_end, tr_ukca)
 
 real(kind=real_umphys), intent(in out) :: cloudnumber_col(1:tdims%k_end)
 
+! Debug: print the activate arguments at level 45 when true
+logical, intent(in), optional :: l_prf2
+
 ! Local variables
+
+logical :: l_print
 
 real(kind=real_umphys) :: w_cloud_number
 
@@ -375,6 +381,9 @@ if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
 ! Check for bounds - the top level cannot be greater than nz or
 ! tdims%k_end.
 top_level = min(nz, tdims%k_end)
+
+l_print = .false.
+if (present(l_prf2)) l_print = l_prf2
 
 !------------------------------------------------------------------------------
 ! Call examine_ukca_aerosol_column. This uses the UKCA tracers to set up the
@@ -417,6 +426,61 @@ do k = 1, top_level
                   dnccnd_all, dmad_all,                                        &
                   smax,ait_cdnc,accum_cdnc, tot_cdnc,activated_arg,            &
                   activated_cloud)
+
+    if (l_print .and. k == 45) then
+      write(ummessage,'(A,12(1X,ES14.6))')                                     &
+        'PRF2 IN dt,cloud_mass,cloud_number,w,rho,T,p,cfliq,cfliq_old,'      //&
+        'aeroact%nact,aeroact%mact,aeroact%rcrit=',                            &
+        timestep, cloud_mass_post_qtbal(k), w_cloud_number, w_tke(k),          &
+        rho_col(k), t_col(k), p_col(k), cf_liquid(k), cf_liquid_pre_ap2(k),    &
+        aeroact(k)%nact, aeroact(k)%mact, aeroact(k)%rcrit
+      call umprint(ummessage, src=RoutineName)
+
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN aerophys%n=', aerophys(k)%n
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN aerophys%m=', aerophys(k)%m
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN aerophys%rd=',              &
+                                          aerophys(k)%rd
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN aerophys%sigma=',           &
+                                          aerophys(k)%sigma
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN aerochem%bk=',              &
+                                          aerochem(k)%bk
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN aerochem%density=',         &
+                                          aerochem(k)%density
+      call umprint(ummessage, src=RoutineName)
+
+      if (associated(dustphys(k)%n)) then
+        write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN dustphys%n=',             &
+                                            dustphys(k)%n
+        call umprint(ummessage, src=RoutineName)
+        write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 IN dustphys%m=',             &
+                                            dustphys(k)%m
+        call umprint(ummessage, src=RoutineName)
+        write(ummessage,'(A,3(1X,ES14.6))')                                    &
+          'PRF2 IN dustliq%nact,dustliq%mact,dustliq%rcrit=',                  &
+          dustliq(k)%nact, dustliq(k)%mact, dustliq(k)%rcrit
+        call umprint(ummessage, src=RoutineName)
+      end if
+
+      write(ummessage,'(A,10(1X,ES14.6))')                                     &
+        'PRF2 OUT dnumber,dmac,dnumber_d,dmass_d,smax,ait_cdnc,accum_cdnc,'  //&
+        'tot_cdnc,activated_arg,activated_cloud=',                             &
+        dnumber, dmac, dnumber_d, dmad, smax, ait_cdnc, accum_cdnc, tot_cdnc,  &
+        activated_arg, activated_cloud
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 OUT dnccn_all=', dnccn_all
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 OUT dmac_all=', dmac_all
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 OUT dnccnd_all=', dnccnd_all
+      call umprint(ummessage, src=RoutineName)
+      write(ummessage,'(A,*(1X,ES14.6))') 'PRF2 OUT dmad_all=', dmad_all
+      call umprint(ummessage, src=RoutineName)
+    end if
 
     dnumber_a = dnumber
 

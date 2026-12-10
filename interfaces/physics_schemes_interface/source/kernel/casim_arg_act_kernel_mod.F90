@@ -231,6 +231,7 @@ subroutine casim_arg_act_code( nlayers,                            &
          cloud_mass_post_qtbal, cloud_mass_pre_ap2, rho_col, t_col, p_col,     &
          cf_liquid, cf_liquid_pre_ap2, w_tke, cloudnumber_col
     real(r_um) :: wvarfac_45, cloudnumber_before_45
+    logical :: l_equator_45
 
     ! UKCA tracer array holding the GLOMAP modes for this column
     real(r_um), allocatable :: tracer_ukca(:,:,:,:)
@@ -293,15 +294,17 @@ subroutine casim_arg_act_code( nlayers,                            &
 
     if ( nlayers >= 45 ) cloudnumber_before_45 = cloudnumber_col(45)
 
+    l_equator_45 = nlayers >= 45 .and.                                         &
+                   abs(latitude(map_2d(1))) <= 3.0_r_def * pi / 180.0_r_def
+
     call activate_column_ukca( cloud_mass_post_qtbal,                          &
                                cloud_mass_pre_ap2,                             &
                                rho_col, t_col, p_col,                          &
                                cf_liquid, cf_liquid_pre_ap2, w_tke,            &
                                cloudnumber_col,                                &
-                               tracer_ukca )
+                               tracer_ukca, l_prf2 = l_equator_45 )
 
-    if ( nlayers >= 45 .and.                                               &
-         abs(latitude(map_2d(1))) <= 3.0_r_def * pi / 180.0_r_def ) then
+    if ( l_equator_45 ) then
       write(umMessage,'(A,13(1X,ES14.6))')                                    &
         'PRF1 lat_deg,wvarfac,w_tke,n_ait_sol,n_acc_sol,n_cor_sol,'          //&
         'cf_liq,cf_liq_pre_ap2,m_cl_post_qtbal,m_cl_pre_ap2,'               //&

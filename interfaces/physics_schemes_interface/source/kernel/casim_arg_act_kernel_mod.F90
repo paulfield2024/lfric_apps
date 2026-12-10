@@ -164,6 +164,9 @@ subroutine casim_arg_act_code( nlayers,                            &
     use mphys_inputs_mod,           only: wvarfac
     use casim_activation_in_um_mod, only: activate_column_ukca
     use casim_ukca_tracer_mod,      only: casim_ukca_tracer_column
+    use um_ukca_init_mod,           only: tracer_names, fldname_n_ait_sol,     &
+                                         fldname_n_acc_sol, fldname_n_cor_sol
+    use umprintmgr,                 only: umprint, ummessage
 
     implicit none
 
@@ -231,6 +234,7 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(r_um), allocatable :: tracer_ukca(:,:,:,:)
 
     integer(i_um) :: k
+    integer(i_def) :: n
 
     !-------------------------------------------------------------------------
     ! End of Declarations
@@ -285,12 +289,40 @@ subroutine casim_arg_act_code( nlayers,                            &
 
     end do
 
+    if ( nlayers >= 45 ) then
+      write(umMessage,'(A,ES24.16)') 'PRF1 w_tke at level 45 going into activation: ', &
+                                    w_tke(45)
+      call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
+
+      do n = 1, tr_ukca
+        if ( tracer_names(n) == fldname_n_ait_sol ) then
+          write(umMessage,'(A,ES24.16)') 'PRF1 tracer_ukca soluble Aitken number at level 45: ', &
+                                        tracer_ukca(1,1,45,n)
+          call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
+        else if ( tracer_names(n) == fldname_n_acc_sol ) then
+          write(umMessage,'(A,ES24.16)') 'PRF1 tracer_ukca soluble accumulation number at level 45: ', &
+                                        tracer_ukca(1,1,45,n)
+          call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
+        else if ( tracer_names(n) == fldname_n_cor_sol ) then
+          write(umMessage,'(A,ES24.16)') 'PRF1 tracer_ukca soluble coarse number at level 45: ', &
+                                        tracer_ukca(1,1,45,n)
+          call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
+        end if
+      end do
+    end if
+
     call activate_column_ukca( cloud_mass_post_qtbal,                          &
                                cloud_mass_pre_ap2,                             &
                                rho_col, t_col, p_col,                          &
                                cf_liquid, cf_liquid_pre_ap2, w_tke,            &
                                cloudnumber_col,                                &
                                tracer_ukca )
+
+    if ( nlayers >= 45 ) then
+      write(umMessage,'(A,ES24.16)') 'PRF1 cloudnumber produced at level 45: ', &
+                                    cloudnumber_col(45)
+      call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
+    end if
 
     do k = 1, nlayers
       nl_mphys(map_wth(1) + k) = cloudnumber_col(k)

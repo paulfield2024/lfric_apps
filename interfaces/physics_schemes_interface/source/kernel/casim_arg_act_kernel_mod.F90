@@ -32,7 +32,7 @@ private
 
 type, public, extends(kernel_type) :: casim_arg_act_kernel_type
   private
-  type(arg_type) :: meta_args(33) = (/                                      &
+  type(arg_type) :: meta_args(34) = (/                                      &
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! m_cl
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! m_cl_pre_fast
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! rho_in_wth
@@ -65,7 +65,8 @@ type, public, extends(kernel_type) :: casim_arg_act_kernel_type
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! n_acc_ins
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! acc_ins_du
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! n_cor_ins
-       arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA)                    & ! cor_ins_du
+       arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! cor_ins_du
+       arg_type(GH_FIELD, GH_REAL, GH_READ,      ANY_DISCONTINUOUS_SPACE_1) & ! latitude
        /)
    integer :: operates_on = CELL_COLUMN
 contains
@@ -118,6 +119,7 @@ contains
 !> @param[in]     acc_ins_du       Insoluble accumulation mode dust m.m.r.
 !> @param[in]     n_cor_ins        Insoluble coarse mode number mixing ratio
 !> @param[in]     cor_ins_du       Insoluble coarse mode dust m.m.r.
+!> @param[in]     latitude         Latitude of the column (radians)
 !> @param[in]     ndf_wth          Number of degrees of freedom per cell for
 !!                                  potential temperature space
 !> @param[in]     undf_wth         Number unique of degrees of freedom for
@@ -149,11 +151,11 @@ subroutine casim_arg_act_code( nlayers,                            &
                                n_ait_ins, ait_ins_bc,              &
                                ait_ins_om,                         &
                                n_acc_ins, acc_ins_du,              &
-                               n_cor_ins, cor_ins_du,              &
+                               n_cor_ins, cor_ins_du, latitude,    &
                                ndf_wth, undf_wth, map_wth,         &
                                ndf_2d, undf_2d, map_2d             )
 
-    use constants_mod,              only: r_def, i_def, r_um, i_um
+    use constants_mod,              only: r_def, i_def, r_um, i_um, pi
 
     !---------------------------------------
     ! UM modules
@@ -164,8 +166,6 @@ subroutine casim_arg_act_code( nlayers,                            &
     use mphys_inputs_mod,           only: wvarfac
     use casim_activation_in_um_mod, only: activate_column_ukca
     use casim_ukca_tracer_mod,      only: casim_ukca_tracer_column
-    use um_ukca_init_mod,           only: tracer_names, fldname_n_ait_sol,     &
-                                         fldname_n_acc_sol, fldname_n_cor_sol
     use umprintmgr,                 only: umprint, ummessage
 
     implicit none
@@ -212,6 +212,7 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(kind=r_def), intent(in),  dimension(undf_wth) :: acc_ins_du
     real(kind=r_def), intent(in),  dimension(undf_wth) :: n_cor_ins
     real(kind=r_def), intent(in),  dimension(undf_wth) :: cor_ins_du
+    real(kind=r_def), intent(in),  dimension(undf_2d)  :: latitude
 
     integer(kind=i_def), intent(in), dimension(ndf_wth) :: map_wth
     integer(kind=i_def), intent(in), dimension(ndf_2d)  :: map_2d
@@ -229,12 +230,12 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(r_um), dimension(nlayers) ::                                          &
          cloud_mass_post_qtbal, cloud_mass_pre_ap2, rho_col, t_col, p_col,     &
          cf_liquid, cf_liquid_pre_ap2, w_tke, cloudnumber_col
+    real(r_um) :: wvarfac_45
 
     ! UKCA tracer array holding the GLOMAP modes for this column
     real(r_um), allocatable :: tracer_ukca(:,:,:,:)
 
     integer(i_um) :: k
-    integer(i_def) :: n
 
     !-------------------------------------------------------------------------
     ! End of Declarations
@@ -277,6 +278,7 @@ subroutine casim_arg_act_code( nlayers,                            &
       else
         wvarfac_k = wvarfac_above_bl
       end if
+      if ( k == 45 ) wvarfac_45 = wvarfac_k
 
       if ( tke_bl(map_wth(1) + k) > eps ) then
         w_tke(k) = w_in_wth(map_wth(1) + k) +                                  &
@@ -289,28 +291,6 @@ subroutine casim_arg_act_code( nlayers,                            &
 
     end do
 
-    if ( nlayers >= 45 ) then
-      write(umMessage,'(A,ES24.16)') 'PRF1 w_tke at level 45 going into activation: ', &
-                                    w_tke(45)
-      call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
-
-      do n = 1, tr_ukca
-        if ( tracer_names(n) == fldname_n_ait_sol ) then
-          write(umMessage,'(A,ES24.16)') 'PRF1 tracer_ukca soluble Aitken number at level 45: ', &
-                                        tracer_ukca(1,1,45,n)
-          call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
-        else if ( tracer_names(n) == fldname_n_acc_sol ) then
-          write(umMessage,'(A,ES24.16)') 'PRF1 tracer_ukca soluble accumulation number at level 45: ', &
-                                        tracer_ukca(1,1,45,n)
-          call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
-        else if ( tracer_names(n) == fldname_n_cor_sol ) then
-          write(umMessage,'(A,ES24.16)') 'PRF1 tracer_ukca soluble coarse number at level 45: ', &
-                                        tracer_ukca(1,1,45,n)
-          call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
-        end if
-      end do
-    end if
-
     call activate_column_ukca( cloud_mass_post_qtbal,                          &
                                cloud_mass_pre_ap2,                             &
                                rho_col, t_col, p_col,                          &
@@ -318,9 +298,14 @@ subroutine casim_arg_act_code( nlayers,                            &
                                cloudnumber_col,                                &
                                tracer_ukca )
 
-    if ( nlayers >= 45 ) then
-      write(umMessage,'(A,ES24.16)') 'PRF1 cloudnumber produced at level 45: ', &
-                                    cloudnumber_col(45)
+    if ( nlayers >= 45 .and.                                               &
+         abs(latitude(map_2d(1))) <= 3.0_r_def * pi / 180.0_r_def ) then
+      write(umMessage,'(A,7(1X,ES14.6))')                                     &
+        'PRF1 lat_deg,wvarfac,w_tke,n_ait_sol,n_acc_sol,n_cor_sol,cloudnumber=',&
+        latitude(map_2d(1)) * 180.0_r_def / pi, wvarfac_45, w_tke(45),        &
+        real(n_ait_sol(map_wth(1) + 45), r_um),                               &
+        real(n_acc_sol(map_wth(1) + 45), r_um),                               &
+        real(n_cor_sol(map_wth(1) + 45), r_um), cloudnumber_col(45)
       call umPrint(umMessage, src='CASIM_ARG_ACT_KERNEL_MOD')
     end if
 

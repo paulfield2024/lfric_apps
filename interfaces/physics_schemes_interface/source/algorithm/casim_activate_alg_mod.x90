@@ -162,6 +162,7 @@ contains
 
       twod_mesh => ntdsc%get_mesh()
       latitude_w3 => get_latitude_fv(config, twod_mesh, W3)
+      height_wth => get_height_fv(config, cf_liq%get_mesh(), wtheta)
 
       call aerosol_fields%get_field('n_ait_sol', n_ait_sol)
       call aerosol_fields%get_field('ait_sol_su', ait_sol_su)
@@ -202,7 +203,7 @@ contains
                                               ait_ins_om,                      &
                                               n_acc_ins, acc_ins_du,           &
                                               n_cor_ins, cor_ins_du,           &
-                                              latitude_w3 ) )
+                                              latitude_w3, height_wth ) )
 
       if (write_diag .and. use_xios_io) then
         call nl_mphys%write_field('casim__nl_mphys_act')

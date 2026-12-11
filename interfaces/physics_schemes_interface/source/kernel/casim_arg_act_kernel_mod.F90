@@ -32,7 +32,7 @@ private
 
 type, public, extends(kernel_type) :: casim_arg_act_kernel_type
   private
-  type(arg_type) :: meta_args(34) = (/                                      &
+  type(arg_type) :: meta_args(35) = (/                                      &
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! m_cl
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! m_cl_pre_fast
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! rho_in_wth
@@ -66,7 +66,8 @@ type, public, extends(kernel_type) :: casim_arg_act_kernel_type
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! acc_ins_du
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! n_cor_ins
        arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA),                   & ! cor_ins_du
-       arg_type(GH_FIELD, GH_REAL, GH_READ,      ANY_DISCONTINUOUS_SPACE_1) & ! latitude
+       arg_type(GH_FIELD, GH_REAL, GH_READ,      ANY_DISCONTINUOUS_SPACE_1),& ! latitude
+       arg_type(GH_FIELD, GH_REAL, GH_READ,      WTHETA)                    & ! height_wth
        /)
    integer :: operates_on = CELL_COLUMN
 contains
@@ -120,6 +121,7 @@ contains
 !> @param[in]     n_cor_ins        Insoluble coarse mode number mixing ratio
 !> @param[in]     cor_ins_du       Insoluble coarse mode dust m.m.r.
 !> @param[in]     latitude         Latitude of the column (radians)
+!> @param[in]     height_wth       Height of potential temperature levels
 !> @param[in]     ndf_wth          Number of degrees of freedom per cell for
 !!                                  potential temperature space
 !> @param[in]     undf_wth         Number unique of degrees of freedom for
@@ -152,6 +154,7 @@ subroutine casim_arg_act_code( nlayers,                            &
                                ait_ins_om,                         &
                                n_acc_ins, acc_ins_du,              &
                                n_cor_ins, cor_ins_du, latitude,    &
+                               height_wth,                         &
                                ndf_wth, undf_wth, map_wth,         &
                                ndf_2d, undf_2d, map_2d             )
 
@@ -213,6 +216,7 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(kind=r_def), intent(in),  dimension(undf_wth) :: n_cor_ins
     real(kind=r_def), intent(in),  dimension(undf_wth) :: cor_ins_du
     real(kind=r_def), intent(in),  dimension(undf_2d)  :: latitude
+    real(kind=r_def), intent(in),  dimension(undf_wth) :: height_wth
 
     integer(kind=i_def), intent(in), dimension(ndf_wth) :: map_wth
     integer(kind=i_def), intent(in), dimension(ndf_2d)  :: map_2d
@@ -222,9 +226,12 @@ subroutine casim_arg_act_code( nlayers,                            &
     real(r_um), parameter :: min_velocity = 1.0e-4_r_um ! ms-1
     real(r_um), parameter :: max_velocity = 4.00_r_um ! ms-1
     real(r_um), parameter :: eps = epsilon(1.0_r_um)
-    ! Turbulent velocity scaling factor used above the boundary layer top
+    ! Turbulent velocity scaling factor at the boundary layer top, decaying
+    ! exponentially with height above it with this e-folding scale
     real(r_um), parameter :: wvarfac_above_bl = 0.2_r_um
+    real(r_um), parameter :: wvarfac_efold_height = 2500.0_r_um ! m
     real(r_um) :: wvarfac_k
+    real(r_um) :: z_bl_top
     integer(i_def) :: k_bl_top
 
     real(r_um), dimension(nlayers) ::                                          &
@@ -259,6 +266,8 @@ subroutine casim_arg_act_code( nlayers,                            &
     ! Top of the turbulent layer: deeper of the surface-based mixed layer
     ! and any decoupled stratocumulus layer
     k_bl_top = max( ntml_2d(map_2d(1)), ntdsc_2d(map_2d(1)) )
+    k_bl_top = min( max( k_bl_top, 0 ), nlayers )
+    z_bl_top = height_wth(map_wth(1) + k_bl_top)
 
     do k = 1, nlayers
 
@@ -277,7 +286,9 @@ subroutine casim_arg_act_code( nlayers,                            &
       if ( k <= k_bl_top ) then
         wvarfac_k = wvarfac
       else
-        wvarfac_k = wvarfac_above_bl
+        wvarfac_k = wvarfac_above_bl *                                         &
+                    exp( -( height_wth(map_wth(1) + k) - z_bl_top )            &
+                         / wvarfac_efold_height )
       end if
       if ( k == 45 ) wvarfac_45 = wvarfac_k
 

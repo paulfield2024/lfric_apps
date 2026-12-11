@@ -175,7 +175,7 @@ real(kind=real_umphys) :: wtn              ! Weighting for ALPHAL iteration
 parameter (wtn=0.75)
 real(kind=real_umphys) :: mph_overlap      ! Minimal overlap between liquid    &
                                            ! and ice phase in mixed-phase
-parameter (mph_overlap=0.05)
+parameter (mph_overlap=1.00)
 
 !  Local scalars--------------------------------------------------------
 

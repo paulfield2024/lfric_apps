@@ -1522,7 +1522,7 @@ contains
               call log_event( log_scratch_space, LOG_LEVEL_ERROR )
             end if
             casim_iopt_act = abdul_razzak_ghan
-
+            casim_iopt_inuc = 10
           case default
             write( log_scratch_space, '(A,I0)' )                               &
                'Invalid CASIM activation option, stopping', casim_activation

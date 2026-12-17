@@ -1377,7 +1377,7 @@ contains
     bi             = 2.00_r_um
     cx(84)         = 1.0_r_um
     constp(35)     = 1.0_r_um
-    mp_czero       = 3.0_r_um !10.0_r_um
+    mp_czero       = 20.0_r_um !10.0_r_um
     mp_tau_lim     = 1200.0_r_um
     ! The following are needed for the visibility diagnostic, hence we
     ! initialise them even when microphysics isn't used.  They are used in
